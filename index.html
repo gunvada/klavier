@@ -560,6 +560,34 @@ img { -webkit-user-drag: none; user-drag: none; }
 @media (prefers-reduced-motion: reduce) { .notices summary i::before, .notices summary i::after { transition: none; } }
 
 @media (max-width: 860px) { .survey { row-gap: 0; } .survey > div { display: contents; } .survey > div > .h3f { order: 1; } .survey > div > .sub { order: 2; } .survey .phone { order: 3; margin-block: 32px 4px; } .survey > div > .points { order: 4; } }
+
+/* 10년의 기록 — 판화 그림 */
+.print { margin: 0; flex: var(--r, 1.33) 1 0; min-width: 0; }
+.print .paper { background: transparent; }
+.print img { display: block; width: 100%; height: auto; mix-blend-mode: multiply; }
+.print .cap { margin-top: 10px; }
+.prints { display: flex; gap: 20px; align-items: flex-start; }
+.prints + .prints { margin-top: 24px; }
+.record { grid-column: 1 / -1; margin-top: 40px; padding-top: 40px; border-top: 1px solid var(--rule); }
+.record .h3 { margin-top: 56px; }
+.record .lead { font-family: var(--font-serif-kr); font-size: 1.125rem; line-height: 1.8; margin: 0 0 24px; max-width: 30em; }
+.past-head { margin: 88px 0 40px; text-align: center; }
+.past-head.first { margin-top: 24px; }
+.past-head h3 { font-family: var(--font-serif-kr); font-weight: 700; font-size: clamp(1.5rem, 3.4vw, 2rem); line-height: 1.4; margin: 10px 0 0; }
+.past-head p { font-family: var(--font-serif-kr); font-size: clamp(1.0625rem, 2.2vw, 1.25rem); line-height: 2; color: var(--text-2); margin: 20px 0 0; }
+.past-head p::before { content: ""; display: block; width: 40px; height: 1px; background: var(--text); margin: 0 auto 22px; }
+.withfig { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+.withfig .print { margin-top: 14px; }
+.stage-print { max-width: 760px; margin: 48px auto 0; }
+@media (max-width: 820px) {
+  .prints { flex-direction: column; gap: 24px; }
+  .prints.keep { flex-direction: row; gap: 12px; }
+  .print { flex: none; width: 100%; }
+  .prints.keep .print { flex: var(--r, 1.33) 1 0; width: auto; }
+  .withfig { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .print img { filter: invert(1); mix-blend-mode: screen; } }
+:root[data-theme="dark"] .print img { filter: invert(1); mix-blend-mode: screen; }
 </style>
 </head>
 <body>
@@ -609,6 +637,23 @@ img { -webkit-user-drag: none; user-drag: none; }
         <div><dt>올해</dt><dd>10<small>번째 해</small></dd><dd class="d"><span class="ph">열 해를</span> <span class="ph">이어 온 신뢰</span></dd></div>
         <div><dt>재원 기간</dt><dd>5<small>년 넘게</small></dd><dd class="d">평균 재원 기간</dd></div>
       </dl>
+      <div class="record">
+        <div class="past-head first">
+          <div class="eyebrow">TEN YEARS</div>
+          <h3>아이들이 자란 시간</h3>
+          <p><span class="ln">발이 페달에 닿지 않던 아이가,</span><span class="ln">어느새 무대에 올라</span><span class="ln">한 곡을 끝까지 칩니다.</span></p>
+        </div>
+        <div class="prints"><figure class="print" style="--r: 1.447"><div class="paper"><img src="img/rec-feet.jpg" width="1100" height="760" loading="lazy" alt="피아노 의자에 앉은 어린아이의 발이 페달에 닿지 않고 공중에 떠 있는 모습"></div></figure><figure class="print" style="--r: 1.192"><div class="paper"><img src="img/rec-letters.jpg" width="1100" height="923" loading="lazy" alt="아이들이 쓴 편지와 카드, 종이접기가 빼곡하게 붙은 벽"></div></figure><figure class="print" style="--r: 1.042"><div class="paper"><img src="img/rec-card.jpg" width="1100" height="1056" loading="lazy" alt="아이가 음표를 그리고 선생님께 감사 인사를 쓴 손 카드"></div></figure></div>
+        <div class="prints"><figure class="print" style="--r: 1.333"><div class="paper"><img src="img/rec-lesson.jpg" width="1100" height="825" loading="lazy" alt="업라이트 피아노 두 대 사이에 앉아 두 아이를 가르치는 선생님의 뒷모습"></div></figure><figure class="print" style="--r: 1.333"><div class="paper"><img src="img/rec-stage.jpg" width="1100" height="825" loading="lazy" alt="공연장 무대에서 그랜드 피아노를 연주하는 아이와 곁에 앉은 선생님"></div></figure><figure class="print" style="--r: 1.501"><div class="paper"><img src="img/rec-metronome.jpg" width="1100" height="733" loading="lazy" alt="피아노 위에 놓인 메트로놈과 펼쳐진 악보"></div></figure></div>
+        <div class="past-head">
+          <div class="eyebrow">2017 – 2026</div>
+          <h3>우리가 함께한 자리</h3>
+          <p><span class="ln">공간은 새로워져도,</span><span class="ln">함께 쌓아 온 시간은</span><span class="ln">그 자리에 그대로 있습니다.</span></p>
+        </div>
+        <div class="prints" style="margin-top: 24px"><figure class="print" style="--r: 1.341"><div class="paper"><img src="img/rec-sign.jpg" width="1100" height="820" loading="lazy" alt="세종 클라비어 음악학원 옛 입구 간판과 복도"></div></figure><figure class="print" style="--r: 1.333"><div class="paper"><img src="img/rec-lobby.jpg" width="1100" height="825" loading="lazy" alt="샹들리에가 걸린 옛 로비와 그랜드 피아노"></div></figure><figure class="print" style="--r: 1.333"><div class="paper"><img src="img/rec-arch.jpg" width="1100" height="825" loading="lazy" alt="문 너머로 보이는 로비의 그랜드 피아노와 연습하는 아이"></div></figure></div>
+        <div class="prints keep"><figure class="print" style="--r: 1.333"><div class="paper"><img src="img/rec-waiting.jpg" width="1100" height="825" loading="lazy" alt="소파가 놓인 옛 대기 공간"></div></figure><figure class="print" style="--r: 0.750"><div class="paper"><img src="img/rec-door.jpg" width="1086" height="1448" loading="lazy" alt="창이 난 연습실 문과 피아노 건반"></div></figure><figure class="print" style="--r: 0.750"><div class="paper"><img src="img/rec-shelf.jpg" width="1086" height="1448" loading="lazy" alt="악보와 교재가 꽂힌 책장 복도"></div></figure></div>
+        <div class="prints keep"><figure class="print" style="--r: 1.333"><div class="paper"><img src="img/rec-upright.jpg" width="1100" height="825" loading="lazy" alt="연습실의 업라이트 피아노와 의자"></div></figure><figure class="print" style="--r: 1.501"><div class="paper"><img src="img/rec-window.jpg" width="1100" height="733" loading="lazy" alt="블라인드 창가에 놓인 업라이트 피아노"></div></figure><figure class="print" style="--r: 1.608"><div class="paper"><img src="img/rec-oldlogo.jpg" width="608" height="378" loading="lazy" alt="건반 그림 아래 KLAVIER와 세종 클라비어 음악학원이라고 적힌 옛 로고"></div></figure></div>
+      </div>
     </div>
   </section>
   <div class="sec sec-alt" id="flow"><div class="wrap">
