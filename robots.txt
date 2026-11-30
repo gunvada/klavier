@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /schedule/
+
+Sitemap: https://klavier-academy.web.app/sitemap.xml
