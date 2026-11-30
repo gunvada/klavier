@@ -15,7 +15,7 @@
   var DOMAIN = "@klavier.admin";
 
   var db, auth, students = [], slots = {}, unsubs = [], route = location.hash === "#new-notice" ? { name: "notice" } : { name: "home" }, filters = {};
-  var survey = null, subs = [], desk = {}, subsRound = null, subsUnsub = [], notices = [], awards = [], ledger = [], lgMonth = "", lgCarry = false, svTab = "order";
+  var survey = null, subs = [], desk = {}, subsRound = null, subsUnsub = [], notices = [], awards = [], files = [], ledger = [], lgMonth = "", lgCarry = false, svTab = "order";
   if (location.hash === "#new-notice") try { history.replaceState(null, "", location.pathname); } catch (e) {}
   var view = document.getElementById("view");
 
@@ -81,7 +81,7 @@
     if (sub) view.appendChild(h("p", { class: "sub", text: sub }));
   }
   function render() {
-    var r = { home: home, timetable: timetable, slot: slotDetail, roster: roster, student: studentForm, add: studentForm, gone: gone, stats: stats, importer: importer, survey: surveyView, notices: noticeList, notice: noticeForm, awards: awardList, award: awardForm, ledger: ledgerView, entry: entryForm }[route.name] || home;
+    var r = { home: home, timetable: timetable, slot: slotDetail, roster: roster, student: studentForm, add: studentForm, gone: gone, stats: stats, importer: importer, survey: surveyView, notices: noticeList, notice: noticeForm, awards: awardList, award: awardForm, files: fileList, ledger: ledgerView, entry: entryForm }[route.name] || home;
     r(route.arg);
   }
 
@@ -128,6 +128,7 @@
       tile("시간표 신청", surveyState().text + (survey && survey.round ? " · 접수 " + subs.length + "건" : ""), "survey"),
       tile("이달의 클라비어", "매달 상 받은 아이 기록 · " + awards.length + "건", "awards"),
       tile("현금출납부", "수강료 수입·지출 기록, 인쇄 · " + ledger.length + "줄", "ledger"),
+      tile("자료실", "학원 문서·서식 파일 보관 · " + files.length + "개", "files"),
       tile("공지사항", "홈페이지 공지 " + notices.length + "건 · 글쓰기, 고치기", "notices")));
     view.appendChild(h("div", { class: "cap", text: "처음 한 번" }));
     view.appendChild(h("div", { class: "tiles" }, tile("노션에서 가져오기", "원생 명부 CSV 파일을 올려 옮깁니다", "importer")));
@@ -384,6 +385,72 @@
       box.appendChild(h("p", { class: "msg", text: "되돌린 뒤 수업 시간을 다시 골라 저장해 주세요." }));
     }
     view.appendChild(box);
+  }
+
+  /* ── 자료실: 파일을 900KB 조각으로 나눠 Firestore에 보관합니다 (docs/{id} 정보, docs/{id}/parts/{n} 조각) ── */
+  var FILE_MAX = 15 * 1024 * 1024, FILE_TOTAL = 800 * 1024 * 1024, PART = 900000, FILE_KINDS = ["공문 · 서식", "교육청", "교재 · 악보", "행사", "기타"], fileBusy = false, fileQ = "", fileKind = "";
+  function mb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace(/\.0$/, "") + "MB" : Math.max(1, Math.round(n / 1024)) + "KB"; }
+  function fileList() {
+    page("자료실", "학원 문서, 서식, 압축 파일을 올려 두고 꺼내 씁니다. 운영실에 로그인한 사람만 볼 수 있습니다.");
+    var used = files.reduce(function (a, f) { return a + (f.size || 0); }, 0);
+    var F = { file: h("input", { type: "file" }), title: h("input", { type: "text", maxlength: "80", placeholder: "비우면 파일 이름으로 적힙니다" }),
+      kind: h("select", null, FILE_KINDS.map(function (k) { return h("option", { value: k, text: k }); })), memo: h("input", { type: "text", maxlength: "200" }) };
+    var m = h("span", { class: "msg" }), btn = h("button", { class: "btn pri", type: "submit" }, "올리기");
+    function fail(t) { m.className = "msg bad"; m.textContent = t; }
+    view.appendChild(h("form", { class: "form", style: "margin-bottom:16px", onsubmit: function (e) {
+      e.preventDefault(); if (fileBusy) return;
+      var f = F.file.files[0];
+      if (!f) return fail("올릴 파일을 골라 주세요.");
+      if (f.size > FILE_MAX) return fail("파일 하나는 " + mb(FILE_MAX) + "까지 올릴 수 있습니다. (이 파일 " + mb(f.size) + ")");
+      if (used + f.size > FILE_TOTAL) return fail("자료실이 가득 찼습니다. 안 쓰는 파일을 지운 뒤 올려 주세요.");
+      fileBusy = true; btn.disabled = true; m.className = "msg";
+      var ref = db.collection("docs").doc(), n = Math.max(1, Math.ceil(f.size / PART)), i = 0;
+      function undo() { for (var k = 0; k < i; k++) db.collection("docs/" + ref.id + "/parts").doc(String(k)).delete(); }
+      function next() {
+        if (i >= n) return ref.set({ title: F.title.value.trim() || f.name, name: f.name, kind: F.kind.value, memo: F.memo.value.trim(), size: f.size, type: f.type || "", parts: n, at: firebase.firestore.FieldValue.serverTimestamp() });
+        m.textContent = "올리는 중입니다 " + Math.round(i / n * 100) + "% — 창을 닫지 마세요.";
+        return f.slice(i * PART, (i + 1) * PART).arrayBuffer().then(function (buf) {
+          return db.collection("docs/" + ref.id + "/parts").doc(String(i)).set({ i: i, data: firebase.firestore.Blob.fromUint8Array(new Uint8Array(buf)) });
+        }).then(function () { i++; return next(); });
+      }
+      next().then(function () { fileBusy = false; render(); }, function () { undo(); fileBusy = false; btn.disabled = false; fail("올리지 못했습니다. 연결을 확인하고 다시 올려 주세요."); });
+    } },
+      h("label", { class: "wide" }, "파일 (한글, 엑셀, PDF, 압축 파일 등 · 하나에 " + mb(FILE_MAX) + "까지)", F.file),
+      h("label", null, "제목", F.title), h("label", null, "구분", F.kind), h("label", { class: "wide" }, "메모", F.memo),
+      h("div", { class: "row wide" }, btn, m)));
+    view.appendChild(h("p", { class: "msg", text: "보관 중 " + files.length + "개 · " + mb(used) + " / " + mb(FILE_TOTAL) + " (" + Math.round(used / FILE_TOTAL * 100) + "% 사용)" }));
+    var out = h("div"), q = h("input", { type: "search", value: fileQ, style: "min-height:42px;padding:8px 12px;border:1px solid var(--rule);border-radius:2px;background:var(--surface);font-size:16px", placeholder: "제목, 파일 이름, 메모로 검색", oninput: function (e) { fileQ = e.target.value; draw(); } });
+    var ks = h("select", { onchange: function (e) { fileKind = e.target.value; draw(); } }, [h("option", { value: "", text: "구분 전체" })].concat(FILE_KINDS.map(function (k) { return h("option", { value: k, selected: fileKind === k, text: k }); })));
+    view.appendChild(h("div", { class: "filters" }, q, ks)); view.appendChild(out);
+    function when(f) { var d = f.at && f.at.toDate ? f.at.toDate() : null; return d ? d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2) : ""; }
+    function download(f, b) {
+      b.disabled = true; b.textContent = "받는 중…";
+      db.collection("docs/" + f.id + "/parts").get().then(function (snap) {
+        var ps = snap.docs.map(function (d) { return d.data(); }).sort(function (a, c) { return a.i - c.i; });
+        if (ps.length !== f.parts) throw 0;
+        var url = URL.createObjectURL(new Blob(ps.map(function (p) { return p.data.toUint8Array(); }), { type: f.type || "application/octet-stream" }));
+        var a = h("a", { href: url, download: f.name }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+        b.disabled = false; b.textContent = "내려받기";
+      }).catch(function () { b.disabled = false; b.textContent = "다시 받기"; });
+    }
+    function remove(f, b) {
+      if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "한 번 더 누르면 지워집니다"; return; }
+      b.disabled = true;
+      var jobs = []; for (var k = 0; k < (f.parts || 0); k++) jobs.push(db.collection("docs/" + f.id + "/parts").doc(String(k)).delete());
+      Promise.all(jobs).then(function () { return db.collection("docs").doc(f.id).delete(); }).catch(function () { b.disabled = false; b.textContent = "지우지 못했습니다"; });
+    }
+    function draw() {
+      var k = fileQ.trim().toLowerCase(), list = files.filter(function (f) { return (!fileKind || f.kind === fileKind) && (!k || [f.title, f.name, f.memo].join(" ").toLowerCase().indexOf(k) >= 0); })
+        .sort(function (a, b) { return when(b).localeCompare(when(a)) || (a.title || "").localeCompare(b.title || "", "ko"); });
+      out.innerHTML = "";
+      if (!list.length) { out.appendChild(h("p", { class: "empty", text: files.length ? "조건에 맞는 자료가 없습니다." : "아직 올린 자료가 없습니다." })); return; }
+      var tb = h("tbody"); list.forEach(function (f) {
+        tb.appendChild(h("tr", null, h("td", { text: when(f) }), h("td", { text: f.kind || "" }), h("td", null, h("b", { text: f.title || f.name }), f.memo ? h("div", { class: "msg", text: f.memo }) : null), h("td", { text: f.name || "" }), h("td", { class: "num", text: mb(f.size || 0) }),
+          h("td", null, h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: function (e) { download(f, e.currentTarget); } }, "내려받기"), h("button", { class: "btn danger", type: "button", onclick: function (e) { remove(f, e.currentTarget); } }, "지우기")))));
+      });
+      out.appendChild(h("div", { class: "scroll" }, h("table", { class: "plain" }, h("thead", null, h("tr", null, ["올린 날", "구분", "제목", "파일 이름", "크기", ""].map(function (x) { return h("th", { text: x }); }))), tb)));
+    }
+    draw();
   }
 
   /* ── 통계 · 월말 점검 ── */
@@ -840,6 +907,7 @@
       unsubs.push(db.collection("slots").onSnapshot(function (snap) { slots = {}; snap.forEach(function (d) { slots[d.id] = d.data(); }); keep(); }, function () {}));
       unsubs.push(db.doc("survey/current").onSnapshot(function (d) { survey = d.exists ? d.data() : null; watchRound(); if (route.name === "survey" || route.name === "home") keep(); }, function () {}));
       unsubs.push(db.collection("notices").onSnapshot(function (snap) { notices = snap.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }); if (route.name === "notices" || route.name === "home") keep(); }, function () {}));
+      unsubs.push(db.collection("docs").onSnapshot(function (snap) { files = snap.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }); if ((route.name === "files" && !fileBusy) || route.name === "home") keep(); }, function () {}));
       unsubs.push(db.collection("awards").onSnapshot(function (snap) { awards = snap.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }); if (route.name === "awards" || route.name === "home") keep(); }, function () {}));
       unsubs.push(db.collection("ledger").onSnapshot(function (snap) { ledger = snap.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }); if (route.name === "ledger" || route.name === "home") keep(); }, function () {}));
       function keep() { var a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && view.contains(a)) return; render(); }
